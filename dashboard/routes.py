@@ -1,5 +1,5 @@
 """
-Flask blueprint for the dashboard page. Teammate A registers it in the main app:
+Flask blueprint for the dashboard page. Register it in the main app:
 
     from dashboard.routes import dashboard_bp
     app.register_blueprint(dashboard_bp)          # page at /dashboard
@@ -10,7 +10,10 @@ add its login-required decorator to the view below.
 """
 from flask import Blueprint, current_app, render_template, request
 
-from .dashboard_data import FILTERS, SEGMENTS, get_dashboard, get_filter_options
+try:                                   # imported as part of the dashboard package (the app)
+    from .dashboard_data import FILTERS, SEGMENTS, get_dashboard, get_filter_options
+except ImportError:                    # imported directly (try_dashboard.py)
+    from dashboard_data import FILTERS, SEGMENTS, get_dashboard, get_filter_options
 
 dashboard_bp = Blueprint("dashboard", __name__, template_folder="templates")
 

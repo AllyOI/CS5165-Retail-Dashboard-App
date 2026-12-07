@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Spending Dashboard</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e4e4e0;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-1: #257de0;   /* current year */
+  --series-2: #f47230;   /* previous year */
+  --pos: #257de0;        /* diverging: growth */
+  --neg: #ec4647;        /* diverging: decline */
+  --up-text: #006c10;
+  --down-text: #b42324;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #2a2a2a;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --series-2: #e76624; --pos: #338ced; --neg: #eb6263;
+    --up-text: #4cc45f; --down-text: #f07a7b;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #2a2a2a;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --series-1: #338ced; --series-2: #e76624; --pos: #338ced; --neg: #eb6263;
+  --up-text: #4cc45f; --down-text: #f07a7b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--surface-0); color: var(--text-primary);
+  padding: 24px; min-height: 100vh; font-size: 14px; line-height: 1.45;
+}
+.wrap { max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
+.sub { color: var(--text-secondary); margin: 0 0 20px; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 20px; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+.filters select { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); min-width: 150px; }
+.filters a { color: var(--text-secondary); font-size: 13px; padding: 7px 4px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.kpi .label { color: var(--text-secondary); font-size: 12px; }
+.kpi .value { font-size: 24px; font-weight: 650; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.kpi .delta { font-size: 12px; font-variant-numeric: tabular-nums; }
+.up { color: var(--up-text); } .down { color: var(--down-text); } .flat { color: var(--text-secondary); }
+.insights { margin-bottom: 16px; }
+.insights h2, .card h2 { font-size: 15px; margin: 0 0 4px; font-weight: 650; }
+.insights ul { margin: 8px 0 0; padding-left: 18px; }
+.insights li { margin: 4px 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+.card .q { color: var(--text-secondary); font-size: 12px; margin: 0 0 10px; }
+.head-row { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: 4px 0 6px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+  margin-right: 6px; vertical-align: -1px; background: var(--sw); }
+.chart { width: 100%; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; font-family: inherit; }
+.chart .val { fill: var(--text-primary); }
+details { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+details table { border-collapse: collapse; margin-top: 6px; width: 100%; font-variant-numeric: tabular-nums; }
+details th, details td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--grid); color: var(--text-primary); }
+details th:first-child, details td:first-child { text-align: left; }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; z-index: 10; white-space: nowrap; }
+#tip b { display: block; margin-bottom: 2px; }
+.note { font-size: 12px; color: var(--text-secondary); margin-top: 20px; }
+.empty { padding: 40px; text-align: center; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <h1>Customer Spending Dashboard</h1>
+  <p class="sub">Last 7 days of August–December · 2019 compared with 2018</p>
+
+  <form class="filters" method="get" id="filters">
+    
+    <label>Region
+      <select name="region" onchange="this.form.submit()">
+        <option value="">All</option>
+        
+        <option value="CENTRAL" >CENTRAL</option>
+        
+        <option value="EAST" >EAST</option>
+        
+        <option value="SOUTH" >SOUTH</option>
+        
+        <option value="WEST" >WEST</option>
+        
+      </select>
+    </label>
+    
+    <label>Loyalty member
+      <select name="loyalty" onchange="this.form.submit()">
+        <option value="">All</option>
+        
+        <option value="Y" >Member</option>
+        
+        <option value="N" >Non-member</option>
+        
+      </select>
+    </label>
+    
+    <label>Income
+      <select name="income" onchange="this.form.submit()">
+        <option value="">All</option>
+        
+        <option value="UNDER 35K" >UNDER 35K</option>
+        
+        <option value="35-49K" >35-49K</option>
+        
+        <option value="50-74K" >50-74K</option>
+        
+        <option value="75-99K" >75-99K</option>
+        
+        <option value="100-150K" >100-150K</option>
+        
+        <option value="150K+" >150K+</option>
+        
+      </select>
+    </label>
+    
+    <label>Department
+      <select name="department" onchange="this.form.submit()">
+        <option value="">All</option>
+        
+        <option value="FOOD" >FOOD</option>
+        
+        <option value="NON-FOOD" >NON-FOOD</option>
+        
+        <option value="PHARMA" >PHARMA</option>
+        
+      </select>
+    </label>
+    
+    <input type="hidden" name="segment" value="loyalty">
+    <a href="?">Reset filters</a>
+  </form>
+
+  
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card insights">
+    <h2>What the numbers say</h2>
+    <ul><li>Sales are up 6.3% vs. 2018, driven mostly by bigger baskets (spend per trip +4.6%, trips +1.7%).</li><li>Nov shows the biggest year-over-year gain, +17.4% (Thanksgiving and Black Friday fall inside the 2019 window but not the 2018 one).</li><li>Fastest-growing category: Grocery Staple (+$2,513, +7.9%).</li><li>Biggest decline: Pet (-$374, -11.9%), a candidate for promotions or a range review.</li><li>By loyalty member: Member households spend $566 each, 2.2x the Non-member group ($259).</li></ul>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Sales by month</h2>
+      <p class="q">Are customers spending more or less than a year ago?</p>
+      <div class="legend" id="legend-monthly"></div>
+      <div class="chart" id="chart-monthly"></div>
+      <details><summary>View as table</summary><div id="table-monthly"></div></details>
+    </div>
+    <div class="card">
+      <h2>Biggest category changes</h2>
+      <p class="q">Which product categories are growing or shrinking? (change in sales, $)</p>
+      <div class="legend" id="legend-cat"></div>
+      <div class="chart" id="chart-cat"></div>
+      <details><summary>View as table</summary><div id="table-cat"></div></details>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head-row">
+      <div>
+        <h2>Spend per household by loyalty member</h2>
+        <p class="q">Which customer groups are most valuable, and which are slipping?</p>
+      </div>
+      <form method="get" class="filters" style="margin:0">
+        
+        <label>Break down by
+          <select name="segment" onchange="this.form.submit()">
+            
+            <option value="loyalty" selected>Loyalty member</option>
+            
+            <option value="income" >Income range</option>
+            
+            <option value="size" >Household size</option>
+            
+            <option value="children" >Children</option>
+            
+            <option value="region" >Store region</option>
+            
+          </select>
+        </label>
+      </form>
+    </div>
+    <div class="legend" id="legend-seg"></div>
+    <div class="chart" id="chart-seg"></div>
+    <details><summary>View as table</summary><div id="table-seg"></div></details>
+  </div>
+
+  <p class="note">Sales include returns (negative amounts). Households with no demographic data are left out of the breakdown chart. Dec 25 has no sales (stores closed).</p>
+  
+</div>
+<div id="tip"></div>
+</div>
+
+<script id="dashboard-data" type="application/json">{"categories": [{"change": 2513.17, "change_pct": 7.9, "commodity": "GROCERY STAPLE", "current": 34468.27, "previous": 31955.1}, {"change": 1948.77, "change_pct": 28.0, "commodity": "ALCOHOL", "current": 8918.24, "previous": 6969.47}, {"change": 1734.72, "change_pct": 17.5, "commodity": "HOUSEHOLD", "current": 11653.89, "previous": 9919.17}, {"change": 708.56, "change_pct": 8.7, "commodity": "BEVERAGE - NON WATER", "current": 8889.97, "previous": 8181.41}, {"change": 567.93, "change_pct": 13.4, "commodity": "MEAT - CHICKEN", "current": 4796.24, "previous": 4228.31}, {"change": 499.67, "change_pct": 86.7, "commodity": "MEAT - TURKEY", "current": 1076.08, "previous": 576.41}, {"change": -193.12, "change_pct": -10.0, "commodity": "MEAT - PORK", "current": 1734.37, "previous": 1927.49}, {"change": -203.44, "change_pct": -5.6, "commodity": "DELI", "current": 3401.22, "previous": 3604.66}, {"change": -231.94, "change_pct": -15.4, "commodity": "MEAT - SAUSAGE", "current": 1278.51, "previous": 1510.45}, {"change": -271.85, "change_pct": -4.5, "commodity": "MEAT - BEEF", "current": 5732.66, "previous": 6004.51}, {"change": -316.4, "change_pct": -2.8, "commodity": "FROZEN FOOD", "current": 11073.13, "previous": 11389.53}, {"change": -374.3, "change_pct": -11.9, "commodity": "PET", "current": 2776.61, "previous": 3150.91}], "current_year": 2019, "empty": false, "filters": {}, "insights": ["Sales are up 6.3% vs. 2018, driven mostly by bigger baskets (spend per trip +4.6%, trips +1.7%).", "Nov shows the biggest year-over-year gain, +17.4% (Thanksgiving and Black Friday fall inside the 2019 window but not the 2018 one).", "Fastest-growing category: Grocery Staple (+$2,513, +7.9%).", "Biggest decline: Pet (-$374, -11.9%), a candidate for promotions or a range review.", "By loyalty member: Member households spend $566 each, 2.2x the Non-member group ($259)."], "kpis": [{"change_pct": 6.3, "current": 164064.25, "format": "money0", "key": "sales", "label": "Sales", "previous": 154272.61}, {"change_pct": 1.7, "current": 4154.0, "format": "int", "key": "visits", "label": "Shopping trips", "previous": 4084.0}, {"change_pct": 4.6, "current": 39.5, "format": "money2", "key": "spend_per_visit", "label": "Spend per trip", "previous": 37.77}, {"change_pct": 2.1, "current": 13.31, "format": "dec1", "key": "units_per_visit", "label": "Items per trip", "previous": 13.03}, {"change_pct": 0.3, "current": 336.0, "format": "int", "key": "households", "label": "Active households", "previous": 335.0}, {"change_pct": 6.0, "current": 488.29, "format": "money0", "key": "spend_per_household", "label": "Spend per household", "previous": 460.52}], "monthly": [{"month": "Aug", "sales_2018": 30956.26, "sales_2019": 33164.98, "visits_2018": 842, "visits_2019": 800}, {"month": "Sep", "sales_2018": 31196.39, "sales_2019": 29952.88, "visits_2018": 849, "visits_2019": 849}, {"month": "Oct", "sales_2018": 32532.9, "sales_2019": 35041.44, "visits_2018": 869, "visits_2019": 862}, {"month": "Nov", "sales_2018": 29737.51, "sales_2019": 34914.14, "visits_2018": 765, "visits_2019": 880}, {"month": "Dec", "sales_2018": 29849.55, "sales_2019": 30990.81, "visits_2018": 759, "visits_2019": 763}], "previous_year": 2018, "segment": "loyalty", "segment_label": "Loyalty member", "segments": [{"change_pct": 8.6, "households_2018": 252, "households_2019": 251, "per_hh_2018": 521.06, "per_hh_2019": 565.95, "segment": "Member"}, {"change_pct": -6.4, "households_2018": 83, "households_2019": 85, "per_hh_2018": 276.7, "per_hh_2019": 258.97, "segment": "Non-member"}], "years": [2018, 2019]}</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById("dashboard-data").textContent);
+  if (D.empty) return;
+  const CY = D.current_year, PY = D.previous_year;
+  const css = n => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+  const fmt = {
+    money0: v => "$" + Math.round(v).toLocaleString(),
+    money2: v => "$" + v.toFixed(2),
+    int: v => Math.round(v).toLocaleString(),
+    dec1: v => v.toFixed(1),
+    pct: v => (v > 0 ? "+" : "") + v.toFixed(1) + "%",
+    kmoney: v => Math.abs(v) >= 1000 ? (v < 0 ? "-" : "") + "$" + (Math.abs(v) / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1) + "k" : (v < 0 ? "-$" : "$") + Math.abs(Math.round(v))
+  };
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // ---------- tooltip
+  const tip = document.getElementById("tip");
+  function showTip(evt, html) {
+    tip.innerHTML = html; tip.style.display = "block";
+    const r = tip.getBoundingClientRect();
+    let x = evt.clientX + 14, y = evt.clientY + 14;
+    if (x + r.width > innerWidth - 8) x = evt.clientX - r.width - 14;
+    if (y + r.height > innerHeight - 8) y = evt.clientY - r.height - 14;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  const hideTip = () => { tip.style.display = "none"; };
+
+  // ---------- nice axis ticks
+  function ticks(min, max, n) {
+    const span = max - min || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+    const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, out = [];
+    for (let v = lo; v <= hi + step / 2; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+
+  // rounded-top bar path anchored to baseline (4px radius on the data end)
+  function barPath(x, y0, w, y1) {
+    const h = Math.abs(y1 - y0), r = Math.min(4, w / 2, h), up = y1 < y0;
+    if (h < 0.5) return "";
+    return up
+      ? `M${x},${y0} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + w - r} Q${x + w},${y1} ${x + w},${y1 + r} V${y0} Z`
+      : `M${x},${y0} V${y1 - r} Q${x},${y1} ${x + r},${y1} H${x + w - r} Q${x + w},${y1} ${x + w},${y1 - r} V${y0} Z`;
+  }
+  function hbarPath(x0, y, x1, h) {
+    const w = Math.abs(x1 - x0), r = Math.min(4, h / 2, w), right = x1 > x0;
+    if (w < 0.5) return "";
+    return right
+      ? `M${x0},${y} H${x1 - r} Q${x1},${y} ${x1},${y + r} V${y + h - r} Q${x1},${y + h} ${x1 - r},${y + h} H${x0} Z`
+      : `M${x0},${y} H${x1 + r} Q${x1},${y} ${x1},${y + r} V${y + h - r} Q${x1},${y + h} ${x1 + r},${y + h} H${x0} Z`;
+  }
+
+  function legend(id, items) {
+    document.getElementById(id).innerHTML = items.map(([name, color]) =>
+      `<span style="--sw:${color}">${esc(name)}</span>`).join("");
+  }
+  function table(id, head, rows) {
+    document.getElementById(id).innerHTML = "<table><thead><tr>" + head.map(h => `<th>${esc(h)}</th>`).join("") +
+      "</tr></thead><tbody>" + rows.map(r => "<tr>" + r.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+  }
+
+  // ---------- grouped vertical bars (prev year vs current year)
+  function groupedBars(id, cats, series, valFmt, tipRows) {
+    const host = document.getElementById(id); host.innerHTML = "";
+    const W = Math.max(host.clientWidth, 280), H = 260, m = { t: 10, r: 8, b: 28, l: 52 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img" }, host);
+    const vals = series.flatMap(s => s.values).filter(v => v != null);
+    const tk = ticks(Math.min(0, ...vals), Math.max(...vals), 4);
+    const y = v => m.t + (H - m.t - m.b) * (1 - (v - tk[0]) / (tk[tk.length - 1] - tk[0]));
+    tk.forEach(t => {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: css("--grid"), "stroke-width": t === 0 ? 1 : 1 }, svg);
+      el("text", { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = fmt.kmoney(t);
+    });
+    const band = (W - m.l - m.r) / cats.length, gap = 2, bw = Math.min(28, (band * 0.6 - gap) / series.length);
+    cats.forEach((c, i) => {
+      const cx = m.l + band * i + band / 2, gx = cx - (bw * series.length + gap * (series.length - 1)) / 2;
+      el("text", { x: cx, y: H - 8, "text-anchor": "middle" }, svg).textContent = c;
+      series.forEach((s, j) => {
+        const v = s.values[i]; if (v == null) return;
+        el("path", { d: barPath(gx + j * (bw + gap), y(0), bw, y(v)), fill: s.color }, svg);
+      });
+      const hit = el("rect", { x: m.l + band * i, y: m.t, width: band, height: H - m.t - m.b, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", e => showTip(e, `<b>${esc(c)}</b>` + tipRows(i)));
+      hit.addEventListener("mouseleave", hideTip);
+    });
+  }
+
+  // ---------- diverging horizontal bars (change)
+  function divergingBars(id, items) {
+    const host = document.getElementById(id); host.innerHTML = "";
+    const W = Math.max(host.clientWidth, 280), row = 22, m = { t: 6, r: 56, b: 6, l: 150 };
+    const H = m.t + m.b + row * items.length;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img" }, host);
+    const maxAbs = Math.max(...items.map(d => Math.abs(d.change)), 1);
+    const pad = 52;   // room for value labels on the negative side
+    const half = (W - m.l - m.r - pad) / 2, x0 = m.l + pad + half;
+    const x = v => x0 + (v / maxAbs) * half;
+    items.forEach((d, i) => {
+      const yy = m.t + i * row, h = row - 8, pos = d.change >= 0;
+      el("text", { x: m.l - 10, y: yy + h / 2 + 4, "text-anchor": "end" }, svg).textContent =
+        d.commodity.length > 22 ? d.commodity.slice(0, 21) + "…" : d.commodity;
+      el("path", { d: hbarPath(x0, yy + 1, x(d.change), h), fill: pos ? css("--pos") : css("--neg") }, svg);
+      el("text", { class: "val", x: x(d.change) + (pos ? 6 : -6), y: yy + h / 2 + 4, "text-anchor": pos ? "start" : "end" }, svg)
+        .textContent = fmt.kmoney(d.change);
+      const hit = el("rect", { x: 0, y: yy - 3, width: W, height: row, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", e => showTip(e, `<b>${esc(d.commodity)}</b>${PY}: ${fmt.money0(d.previous)}<br>${CY}: ${fmt.money0(d.current)}<br>Change: ${fmt.money0(d.change)} (${d.change_pct == null ? "new" : fmt.pct(d.change_pct)})`));
+      hit.addEventListener("mouseleave", hideTip);
+    });
+    el("line", { x1: x0, x2: x0, y1: 0, y2: H, stroke: css("--text-secondary"), "stroke-width": 1 }, svg);
+  }
+
+  // ---------- KPI tiles
+  document.getElementById("kpis").innerHTML = D.kpis.map(k => {
+    const c = k.change_pct, cls = c == null ? "flat" : c > 0.05 ? "up" : c < -0.05 ? "down" : "flat";
+    const arrow = cls === "up" ? "▲" : cls === "down" ? "▼" : "■";
+    return `<div class="card kpi"><div class="label">${esc(k.label)}</div>
+      <div class="value">${fmt[k.format](k.current)}</div>
+      <div class="delta ${cls}">${c == null ? "no prior year" : `${arrow} ${fmt.pct(c)} vs ${PY} (${fmt[k.format](k.previous)})`}</div></div>`;
+  }).join("");
+
+  function drawAll() {
+    const c1 = css("--series-1"), c2 = css("--series-2");
+    // Monthly
+    legend("legend-monthly", [[String(PY), c2], [String(CY), c1]]);
+    groupedBars("chart-monthly", D.monthly.map(r => r.month),
+      [{ color: c2, values: D.monthly.map(r => r["sales_" + PY]) }, { color: c1, values: D.monthly.map(r => r["sales_" + CY]) }],
+      fmt.money0,
+      i => { const r = D.monthly[i], a = r["sales_" + PY], b = r["sales_" + CY];
+        return `${PY}: ${fmt.money0(a)} · ${r["visits_" + PY]} trips<br>${CY}: ${fmt.money0(b)} · ${r["visits_" + CY]} trips<br>Change: ${a ? fmt.pct((b / a - 1) * 100) : "–"}`; });
+    // Categories
+    legend("legend-cat", [["Growing", css("--pos")], ["Shrinking", css("--neg")]]);
+    divergingBars("chart-cat", D.categories);
+    // Segments
+    legend("legend-seg", [[String(PY), c2], [String(CY), c1]]);
+    groupedBars("chart-seg", D.segments.map(s => s.segment),
+      [{ color: c2, values: D.segments.map(s => s["per_hh_" + PY]) }, { color: c1, values: D.segments.map(s => s["per_hh_" + CY]) }],
+      fmt.money0,
+      i => { const s = D.segments[i];
+        return `${PY}: ${s["per_hh_" + PY] == null ? "–" : fmt.money0(s["per_hh_" + PY])} (${s["households_" + PY]} households)<br>${CY}: ${s["per_hh_" + CY] == null ? "–" : fmt.money0(s["per_hh_" + CY])} (${s["households_" + CY]} households)<br>Change: ${s.change_pct == null ? "–" : fmt.pct(s.change_pct)}`; });
+  }
+
+  table("table-monthly", ["Month", `${PY} sales`, `${CY} sales`, `${PY} trips`, `${CY} trips`],
+    D.monthly.map(r => [r.month, fmt.money0(r["sales_" + PY] || 0), fmt.money0(r["sales_" + CY] || 0), r["visits_" + PY] ?? "–", r["visits_" + CY] ?? "–"]));
+  table("table-cat", ["Category", String(PY), String(CY), "Change", "%"],
+    D.categories.map(d => [d.commodity, fmt.money0(d.previous), fmt.money0(d.current), fmt.money0(d.change), d.change_pct == null ? "new" : fmt.pct(d.change_pct)]));
+  table("table-seg", [D.segment_label, `${PY} $/household`, `${CY} $/household`, "Change", `${CY} households`],
+    D.segments.map(s => [s.segment, s["per_hh_" + PY] == null ? "–" : fmt.money0(s["per_hh_" + PY]), s["per_hh_" + CY] == null ? "–" : fmt.money0(s["per_hh_" + CY]), s.change_pct == null ? "–" : fmt.pct(s.change_pct), s["households_" + CY]]));
+
+  drawAll();
+  let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(drawAll, 120); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
+})();
+</script>
+</body>
+</html>

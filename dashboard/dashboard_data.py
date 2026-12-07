@@ -82,7 +82,7 @@ def get_filter_options(conn) -> dict:
         table = {"t": "transactions", "h": "households", "p": "products"}[col[0]]
         column = col.split(".")[1]
         df = _query(conn, f"SELECT DISTINCT {column} AS v FROM {table} "
-                          f"WHERE {column} IS NOT NULL ORDER BY {column}", {})
+                          f"WHERE {column} IS NOT NULL ORDER BY v", {})
         values = [str(v) for v in df["v"]]
         order = SEGMENTS.get(key, (None, None, []))[2]
         values = [v for v in order if v in values] + [v for v in values if v not in order]
