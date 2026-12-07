@@ -1,0 +1,3 @@
+model,MAE_$,MAPE_%,MAPE_on_holiday_days_%
+Weekday + trend (no external data),736.7,17.7,34.3
+Weekday + trend + holidays,618.7,15.3,25.7

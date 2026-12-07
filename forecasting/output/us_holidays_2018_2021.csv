@@ -1,0 +1,45 @@
+date,holiday,type,major_meal_holiday
+2018-01-01,New Year's Day,federal holiday,True
+2018-05-28,Memorial Day,federal holiday,True
+2018-07-04,Independence Day,federal holiday,True
+2018-09-03,Labor Day,federal holiday,True
+2018-10-31,Halloween,retail event,False
+2018-11-22,Thanksgiving,federal holiday,True
+2018-11-23,Black Friday,retail event,False
+2018-11-26,Cyber Monday,retail event,False
+2018-12-24,Christmas Eve,retail event,False
+2018-12-25,Christmas Day,federal holiday,True
+2018-12-31,New Year's Eve,retail event,False
+2019-01-01,New Year's Day,federal holiday,True
+2019-05-27,Memorial Day,federal holiday,True
+2019-07-04,Independence Day,federal holiday,True
+2019-09-02,Labor Day,federal holiday,True
+2019-10-31,Halloween,retail event,False
+2019-11-28,Thanksgiving,federal holiday,True
+2019-11-29,Black Friday,retail event,False
+2019-12-02,Cyber Monday,retail event,False
+2019-12-24,Christmas Eve,retail event,False
+2019-12-25,Christmas Day,federal holiday,True
+2019-12-31,New Year's Eve,retail event,False
+2020-01-01,New Year's Day,federal holiday,True
+2020-05-25,Memorial Day,federal holiday,True
+2020-07-04,Independence Day,federal holiday,True
+2020-09-07,Labor Day,federal holiday,True
+2020-10-31,Halloween,retail event,False
+2020-11-26,Thanksgiving,federal holiday,True
+2020-11-27,Black Friday,retail event,False
+2020-11-30,Cyber Monday,retail event,False
+2020-12-24,Christmas Eve,retail event,False
+2020-12-25,Christmas Day,federal holiday,True
+2020-12-31,New Year's Eve,retail event,False
+2021-01-01,New Year's Day,federal holiday,True
+2021-05-31,Memorial Day,federal holiday,True
+2021-07-04,Independence Day,federal holiday,True
+2021-09-06,Labor Day,federal holiday,True
+2021-10-31,Halloween,retail event,False
+2021-11-25,Thanksgiving,federal holiday,True
+2021-11-26,Black Friday,retail event,False
+2021-11-29,Cyber Monday,retail event,False
+2021-12-24,Christmas Eve,retail event,False
+2021-12-25,Christmas Day,federal holiday,True
+2021-12-31,New Year's Eve,retail event,False

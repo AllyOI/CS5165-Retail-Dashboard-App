@@ -1,0 +1,6 @@
+day_type,days,avg_sales,avg_vs_same_weekday_pct
+2-4 days before,14,5228.5,8.1
+Day after,3,3331.7,-13.2
+Eve (1 day before),3,6598.3,72.3
+Holiday itself,1,1760.4,-51.2
+Normal day,47,4544.4,-0.0
