@@ -19,16 +19,33 @@ An end-to-end cloud analytics solution built on the *Complete Retail Journey* sa
 data/raw/        Original CSVs (not committed; see "Get the data")
 data/clean/      Filtered, cleaned CSVs used by everything else
 database/        Schema, cleaning script, loader          (#3)
-app/             Web application                          (#2, #4, #5)
-dashboard/       Analytics dashboard                      (#6)
+app/             Flask web application                    (#2, #3, #4, #5)
+dashboard/       Analytics dashboard Flask blueprint      (#6)
 analysis/        CLV, basket and churn analysis           (#1, #7, #8)
 forecasting/     External data and demand forecasting     (#9)
-docs/            Data notes and screenshots
+tests/           Unit and integration tests for the web app
+docs/            Data prep, dashboard, and deployment notes
+wsgi.py          WSGI entry point for local run and cloud deployment
+Procfile         Gunicorn process definition for cloud hosting
 ```
 
 ## Data scope
 
-The assignment uses only **the last 7 days of August, September, October, November and December**. The data covers two years, so the filtered set has 10 windows (Aug–Dec 2018 and Aug–Dec 2019) and **84,609 transaction rows**. The raw data has no 2020 rows in these windows, and stores had no sales on Dec 25. See `docs/data-prep-notes.md` for details.
+The assignment uses only **the last 7 days of August, September, October, November and December**. The data covers two years, so the filtered set has 10 windows (Aug–Dec 2018 and Aug–Dec 2019) and **84,609 transaction rows**. The raw data has no 2020 rows in these windows, and stores had no sales on Dec 25. See `docs/data_prep.md` for details.
+
+## Web application features
+
+The Flask application in `app/` connects to the shared cloud database via SQLAlchemy (`DATABASE_URL`), integrates the `dashboard/` blueprint, and uses a unified light/dark theme across every page:
+
+| Route | Requirement | Description |
+|---|---|---|
+| `/register`, `/login`, `/logout` | #2 | User registration and sign-in requiring **Username**, **Email**, and **Password** (passwords hashed with `werkzeug.security`, stored in `app_users`). All application routes require an active session. |
+| `/` | #2 | Home hub showing signed-in user details, live cloud database connection status, table row counts, and navigation to each module. |
+| `/household/10` | #3 | Pre-loaded webpage displaying `HSHD_NUM = 10` joined across `transactions`, `households`, and `products`, sorted by `HSHD_NUM → BASKET_NUM → PURCHASE_DATE → PRODUCT_NUM → DEPARTMENT → COMMODITY` (137 rows on the baseline dataset). |
+| `/search` | #4 | Household Data Search accepting any `HSHD_NUM`, showing KPI summary tiles, household demographics, all 21 joined and sorted columns, quick-jump samples, and live row filtering. |
+| `/upload` | #5 | Multi-file CSV uploader for `households`, `products`, and `transactions`. Accepts both cleaned CSVs (`data/clean/*.csv`) and raw AnalyticsIQ CSVs (`400_*.csv`), supports **Append / Upsert** (preventing primary-key conflicts) and **Replace** modes, confirms loaded row counts, and provides direct links to search newly uploaded households on `/search`. |
+| `/dashboard` | #6 | Interactive Customer Spending Dashboard blueprint (`dashboard/routes.py`) with filters, KPIs, SVG charts, and business insights. |
+| `/health` | #2 | Public health-check endpoint returning `{"status": "ok"}` for cloud hosting checks. |
 
 ## Setup
 
@@ -60,6 +77,30 @@ Run `database/schema.sql` against the database once, using the Azure portal quer
 python database/load_to_db.py data/clean --replace
 ```
 `--replace` empties the tables before loading. Leave it off to append rows.
+
+### 5. Run the web app locally
+```bash
+python wsgi.py
+```
+Open `http://127.0.0.1:5000`, create an account (Username, Email, Password), and sign in.
+
+*(Windows note: connecting locally to Azure SQL requires **Microsoft ODBC Driver 18 for SQL Server** and your IP allowed in Azure SQL's firewall. If `DATABASE_URL` is omitted, the app falls back to a local SQLite file for development.)*
+
+### 6. Run tests
+```bash
+python -m unittest discover -s tests -v
+```
+Covers authentication and protected routes (`tests/test_auth.py`), Household #10 and search sorting (`tests/test_search.py`), and CSV upload-to-search integration for both clean and raw formats (`tests/test_upload.py`).
+
+## Cloud deployment
+
+The app is configured for **Azure App Service (Linux, Python 3.11/3.12)** using `wsgi.py` and Gunicorn:
+
+- **Startup command:** `gunicorn --bind=0.0.0.0:8000 --timeout 600 wsgi:app`
+- **App settings:** `DATABASE_URL`, `SECRET_KEY`, and `SCM_DO_BUILD_DURING_DEPLOYMENT=true`
+- **Azure SQL Networking:** enable *"Allow Azure services and resources to access this server"*
+
+See `docs/deployment.md` for the full step-by-step Azure deployment guide.
 
 ## Data cleaning notes
 
