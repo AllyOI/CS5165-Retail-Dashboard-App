@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · Retail Analytics{% endblock %}
+
+{% block content %}
+  <div class="head-row">
+    <div>
+      <h1>{{ page_title }}</h1>
+      <p class="sub">{{ page_subtitle }}</p>
+    </div>
+    <div class="actions-row">
+      {% if not is_sample_10 %}
+        <a class="btn btn-secondary" href="{{ url_for('search.household_detail', hshd_num=10) }}">View Household #10</a>
+      {% else %}
+        <a class="btn btn-secondary" href="{{ url_for('search.search') }}">Search Another Household</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <form method="get" action="{{ url_for('search.search') }}" class="filters">
+    <label>Household Number (HSHD_NUM)
+      <input id="hshd_num" name="hshd_num" type="text" inputmode="numeric"
+             value="{{ query }}" placeholder="e.g. 10" required>
+    </label>
+    <button type="submit" class="btn">Search</button>
+    {% if query %}
+      <a class="reset-link" href="{{ url_for('search.search') }}">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if samples %}
+    <div class="sample-pills">
+      <span class="pill-label">Quick jump:</span>
+      {% for num in samples %}
+        <a href="{{ url_for('search.search', hshd_num=num) }}"
+           class="pill {% if query == (num | string) %}active{% endif %}">
+          HSHD {{ num }}
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if error %}
+    <div class="flash error" style="margin-bottom:16px;">{{ error }}</div>
+  {% endif %}
+
+  {% if result %}
+    <div class="kpis">
+      <div class="card kpi">
+        <div class="label">Joined rows</div>
+        <div class="value">{{ "{:,}".format(result.row_count) }}</div>
+        <div class="delta flat">Household #{{ result.hshd_num }}</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Shopping trips</div>
+        <div class="value">{{ "{:,}".format(result.basket_count) }}</div>
+        <div class="delta flat">distinct baskets</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Total spend</div>
+        <div class="value">${{ "{:,.2f}".format(result.total_spend) }}</div>
+        <div class="delta {{ 'up' if result.total_spend >= 0 else 'down' }}">
+          {% if result.basket_count > 0 %}${{ "{:,.2f}".format(result.total_spend / result.basket_count) }} avg per trip{% else %}no trips{% endif %}
+        </div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Total units</div>
+        <div class="value">{{ "{:,}".format(result.total_units) }}</div>
+        <div class="delta flat">items purchased</div>
+      </div>
+    </div>
+
+    {% if result.household %}
+      <div class="card" style="margin-bottom:16px;">
+        <h2>Household #{{ result.hshd_num }} Summary</h2>
+        <p class="q">Demographics and loyalty attributes from the households table</p>
+        <div class="demo-grid">
+          <div class="demo-item"><span class="label">Loyalty</span><span class="val">{{ result.household.LOYALTY_FLAG or "—" }}</span></div>
+          <div class="demo-item"><span class="label">Age range</span><span class="val">{{ result.household.AGE_RANGE or "—" }}</span></div>
+          <div class="demo-item"><span class="label">Marital status</span><span class="val">{{ result.household.MARITAL_STATUS or "—" }}</span></div>
+          <div class="demo-item"><span class="label">Income range</span><span class="val">{{ result.household.INCOME_RANGE or "—" }}</span></div>
+          <div class="demo-item"><span class="label">Homeowner</span><span class="val">{{ result.household.HOMEOWNER_DESC or "—" }}</span></div>
+          <div class="demo-item"><span class="label">Composition</span><span class="val">{{ result.household.HSHD_COMPOSITION or "—" }}</span></div>
+          <div class="demo-item"><span class="label">Household size</span><span class="val">{{ result.household.HSHD_SIZE or "—" }}</span></div>
+          <div class="demo-item"><span class="label">Children</span><span class="val">{{ result.household.CHILDREN or "—" }}</span></div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      {% if result.rows %}
+        <div class="table-toolbar">
+          <div>
+            <h2>Joined Transaction Records</h2>
+            <p class="q" style="margin-bottom:0;">
+              Sorted by HSHD_NUM → BASKET_NUM → PURCHASE_DATE → PRODUCT_NUM → DEPARTMENT → COMMODITY
+            </p>
+          </div>
+          <input id="table-filter" type="search" placeholder="Filter by department, commodity, basket..."
+                 aria-label="Filter displayed rows">
+        </div>
+
+        <div class="table-meta" style="margin-bottom:8px;">
+          <span id="visible-count">Showing {{ "{:,}".format(result.row_count) }} of {{ "{:,}".format(result.row_count) }} rows</span>
+          · Scroll horizontally to view all {{ columns | length }} joined columns
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="results-table">
+            <thead>
+              <tr>
+                {% for key, label, kind in columns %}
+                  <th class="{% if kind in ('num', 'money') %}num{% endif %}">{{ label }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in result.rows %}
+                <tr>
+                  {% for key, label, kind in columns %}
+                    {% set val = row.get(key) %}
+                    {% if kind == 'money' %}
+                      <td class="num {% if val is not none and val < 0 %}neg{% endif %}">
+                        {% if val is not none %}${{ "{:,.2f}".format(val) }}{% else %}—{% endif %}
+                      </td>
+                    {% elif kind == 'num' %}
+                      <td class="num">{{ val if val is not none else "—" }}</td>
+                    {% else %}
+                      <td>{{ val if val is not none and val != "" else "—" }}</td>
+                    {% endif %}
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty">
+          {% if result.household %}
+            <h3>Household #{{ result.hshd_num }} has no transactions in this dataset</h3>
+            <p style="margin:0;">The household profile exists in the database, but has 0 joined transaction records in the current filtered date windows.</p>
+          {% else %}
+            <h3>No records found for HSHD_NUM = {{ result.hshd_num }}</h3>
+            <p style="margin:0;">Try one of the quick-jump households above (such as <strong>10</strong>) or upload new CSV data.</p>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% elif not error %}
+    <div class="card empty">
+      <h3>Search by Household Number</h3>
+      <p style="margin:0 0 14px;">Enter any <code>HSHD_NUM</code> above to inspect joined household demographics, basket transactions, and product details.</p>
+      <a class="btn" href="{{ url_for('search.household_detail', hshd_num=10) }}">Load Sample: Household #10</a>
+    </div>
+  {% endif %}
+
+  <p class="note">Negative SPEND values represent product returns and are kept in totals. Results join transactions, households, and products directly from the cloud database.</p>
+
+  {% if result and result.rows %}
+  <script>
+    (function () {
+      const input = document.getElementById("table-filter");
+      const table = document.getElementById("results-table");
+      const counter = document.getElementById("visible-count");
+      if (!input || !table || !counter) return;
+      const rows = Array.from(table.tBodies[0].rows);
+      const total = rows.length;
+      input.addEventListener("input", function () {
+        const q = input.value.trim().toLowerCase();
+        let shown = 0;
+        for (const tr of rows) {
+          const match = !q || tr.textContent.toLowerCase().includes(q);
+          tr.style.display = match ? "" : "none";
+          if (match) shown++;
+        }
+        counter.textContent = "Showing " + shown.toLocaleString() + " of " + total.toLocaleString() + " rows";
+      });
+    })();
+  </script>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Upload CSV Data · Retail Analytics{% endblock %}
+
+{% block content %}
+  <div class="head-row">
+    <div>
+      <h1>Upload Retail CSV Data</h1>
+      <p class="sub">Load new Households, Products, and Transactions CSV files into the cloud database and search them immediately.</p>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('search.search') }}">Go to Household Search</a>
+  </div>
+
+  <div class="kpis">
+    <div class="card kpi">
+      <div class="label">Households in DB</div>
+      <div class="value">{{ "{:,}".format(db_status.counts.households) if db_status.counts.households is not none else "—" }}</div>
+      <div class="delta flat">households table</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Products in DB</div>
+      <div class="value">{{ "{:,}".format(db_status.counts.products) if db_status.counts.products is not none else "—" }}</div>
+      <div class="delta flat">products table</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Transactions in DB</div>
+      <div class="value">{{ "{:,}".format(db_status.counts.transactions) if db_status.counts.transactions is not none else "—" }}</div>
+      <div class="delta flat">transactions table</div>
+    </div>
+  </div>
+
+  {% if not db_status.connected and db_status.error %}
+    <div class="flash error" style="margin-bottom:16px;">Could not reach database: {{ db_status.error }}</div>
+  {% endif %}
+
+  {% if errors %}
+    <div class="flash-list">
+      {% for err in errors %}
+        <div class="flash error">{{ err }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if results %}
+    <div class="card upload-confirm" style="margin-bottom:16px;">
+      <span class="badge live">Upload Confirmed</span>
+      <h2>Data Loaded Successfully</h2>
+      <p class="q">Summary of tables updated in the cloud database</p>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Table</th>
+              <th>File</th>
+              <th>Mode</th>
+              <th class="num">Rows Loaded</th>
+              <th class="num">Updated Existing</th>
+              <th class="num">Total Rows in DB</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in results %}
+              <tr>
+                <td><strong>{{ r.label }}</strong></td>
+                <td>{{ r.filename }}</td>
+                <td>{{ "Replace" if r.mode == "replace" else "Append / Upsert" }}</td>
+                <td class="num">{{ "{:,}".format(r.rows_loaded) }}</td>
+                <td class="num">{{ "{:,}".format(r.updated_existing) }}</td>
+                <td class="num">{{ "{:,}".format(r.total_after) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if uploaded_hshds %}
+        <div class="sample-pills" style="margin-top:14px;margin-bottom:0;">
+          <span class="pill-label">Search newly uploaded data (Step #4):</span>
+          {% for h in uploaded_hshds %}
+            <a class="pill" href="{{ url_for('search.search', hshd_num=h) }}">Search HSHD #{{ h }}</a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div style="margin-top:12px;">
+          <a class="btn" href="{{ url_for('search.search') }}">Search Updated Data</a>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Upload New CSV File(s)</h2>
+    <p class="q">Select one, two, or all three CSV files. Both clean headers (<code>data/clean/*.csv</code>) and raw padded headers (<code>400_*.csv</code>) are accepted automatically.</p>
+
+    <form method="post" action="{{ url_for('upload.upload') }}" enctype="multipart/form-data" id="upload-form">
+      <div class="upload-grid">
+        <div class="upload-slot">
+          <label for="households_file">Households CSV</label>
+          <input id="households_file" name="households_file" type="file" accept=".csv,text/csv">
+          <p class="slot-cols">{{ specs.households.columns | join(", ") }}</p>
+        </div>
+
+        <div class="upload-slot">
+          <label for="products_file">Products CSV</label>
+          <input id="products_file" name="products_file" type="file" accept=".csv,text/csv">
+          <p class="slot-cols">{{ specs.products.columns | join(", ") }}</p>
+        </div>
+
+        <div class="upload-slot">
+          <label for="transactions_file">Transactions CSV</label>
+          <input id="transactions_file" name="transactions_file" type="file" accept=".csv,text/csv">
+          <p class="slot-cols">{{ specs.transactions.columns | join(", ") }}</p>
+        </div>
+      </div>
+
+      <fieldset class="mode-fieldset">
+        <legend>Load Mode</legend>
+        <label class="radio-option">
+          <input type="radio" name="mode" value="append" {% if mode != "replace" %}checked{% endif %}>
+          <span>
+            <strong>Append / Update existing data (Recommended)</strong> — Keeps current database records, updates any matching Household/Product IDs, and appends new Transactions.
+          </span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="mode" value="replace" {% if mode == "replace" %}checked{% endif %}>
+          <span>
+            <strong>Replace uploaded table(s)</strong> — Clears only the table(s) you upload above before loading the new CSV rows.
+          </span>
+        </label>
+      </fieldset>
+
+      <div class="actions-row" style="margin-top:16px;">
+        <button type="submit" class="btn" id="upload-submit">Upload &amp; Load to Database</button>
+        <span id="upload-status" class="note" style="margin:0;"></span>
+      </div>
+    </form>
+  </div>
+
+  <p class="note">Files may be uploaded in any order. Primary keys in households (HSHD_NUM) and products (PRODUCT_NUM) are automatically deduplicated and upserted in Append mode.</p>
+
+  <script>
+    (function () {
+      const form = document.getElementById("upload-form");
+      const btn = document.getElementById("upload-submit");
+      const status = document.getElementById("upload-status");
+      if (!form || !btn || !status) return;
+      form.addEventListener("submit", function () {
+        btn.disabled = true;
+        btn.textContent = "Uploading & loading...";
+        status.textContent = "Cleaning CSV rows and writing to the cloud database — please wait.";
+      });
+    })();
+  </script>
+{% endblock %}

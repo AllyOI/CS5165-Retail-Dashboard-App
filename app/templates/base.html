@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Retail Analytics{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% if current_user %}
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('main.home') }}">Retail Analytics</a>
+      <nav class="nav-links">
+        <a href="{{ url_for('main.home') }}" class="{% if request.endpoint == 'main.home' %}active{% endif %}">Home</a>
+        <a href="{{ url_for('search.household_detail', hshd_num=10) }}" class="{% if request.endpoint == 'search.household_detail' %}active{% endif %}">Household #10</a>
+        <a href="{{ url_for('search.search') }}" class="{% if request.endpoint == 'search.search' %}active{% endif %}">Household Search</a>
+        <a href="{{ url_for('upload.upload') }}" class="{% if request.endpoint == 'upload.upload' %}active{% endif %}">Upload Data</a>
+        <a href="/dashboard" class="{% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}">Dashboard</a>
+      </nav>
+      <div class="user-area">
+        <span class="user-pill">
+          <strong>{{ current_user.username }}</strong> · {{ current_user.email }}
+        </span>
+        <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0;">
+          <button type="submit" class="btn btn-secondary btn-sm">Sign out</button>
+        </form>
+      </div>
+    </div>
+  </header>
+  {% endif %}
+
+  {% block body %}
+  <div class="viz-root">
+    <main class="wrap">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-list">
+            {% for category, message in messages %}
+              <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% endblock %}
+</body>
+</html>

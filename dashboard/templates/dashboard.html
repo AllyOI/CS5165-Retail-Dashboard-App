@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Customer Spending Dashboard</title>
 <style>
-.viz-root {
+:root, .viz-root {
   color-scheme: light;
   --surface-0: #f6f6f4;
   --surface-1: #ffffff;
+  --surface-2: #efefeb;
   --border: #e4e4e0;
   --grid: #ececea;
   --text-primary: #191919;
@@ -21,17 +22,19 @@
   --down-text: #b42324;
 }
 @media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])),
   :root:where(:not([data-theme="light"])) .viz-root {
     color-scheme: dark;
-    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #2a2a2a;
+    --surface-0: #111111; --surface-1: #191919; --surface-2: #242424; --border: #2e2e2e; --grid: #2a2a2a;
     --text-primary: #efefef; --text-secondary: #9c9c9c;
     --series-1: #338ced; --series-2: #e76624; --pos: #338ced; --neg: #eb6263;
     --up-text: #4cc45f; --down-text: #f07a7b;
   }
 }
+:root[data-theme="dark"],
 :root[data-theme="dark"] .viz-root {
   color-scheme: dark;
-  --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #2a2a2a;
+  --surface-0: #111111; --surface-1: #191919; --surface-2: #242424; --border: #2e2e2e; --grid: #2a2a2a;
   --text-primary: #efefef; --text-secondary: #9c9c9c;
   --series-1: #338ced; --series-2: #e76624; --pos: #338ced; --neg: #eb6263;
   --up-text: #4cc45f; --down-text: #f07a7b;
@@ -82,9 +85,41 @@ details th:first-child, details td:first-child { text-align: left; }
 #tip b { display: block; margin-bottom: 2px; }
 .note { font-size: 12px; color: var(--text-secondary); margin-top: 20px; }
 .empty { padding: 40px; text-align: center; color: var(--text-secondary); }
+.topbar { background: var(--surface-1); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+.topbar-inner { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center;
+  justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.topbar .brand { font-weight: 650; font-size: 15px; color: var(--text-primary); text-decoration: none; letter-spacing: -0.01em; }
+.topbar nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.topbar nav a { color: var(--text-secondary); padding: 5px 10px; border-radius: 6px; font-size: 13px; font-weight: 500; text-decoration: none; }
+.topbar nav a:hover, .topbar nav a.active { background: var(--surface-2); color: var(--text-primary); }
+.topbar nav a.active { font-weight: 600; }
+.topbar .user-area { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-secondary); }
+.topbar .user-area strong { color: var(--text-primary); font-weight: 600; }
+.topbar .signout-btn { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.topbar .signout-btn:hover { background: var(--surface-2); }
 </style>
 </head>
 <body>
+{% if current_user is defined and current_user %}
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">Retail Analytics</a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/household/10">Household #10</a>
+      <a href="/search">Household Search</a>
+      <a href="/upload">Upload Data</a>
+      <a href="/dashboard" class="active">Dashboard</a>
+    </nav>
+    <div class="user-area">
+      <span><strong>{{ current_user.username }}</strong> · {{ current_user.email }}</span>
+      <form method="post" action="/logout" style="margin:0;"><button type="submit" class="signout-btn">Sign out</button></form>
+    </div>
+  </div>
+</header>
+{% endif %}
 <div class="viz-root">
 <div class="wrap">
   <h1>Customer Spending Dashboard</h1>

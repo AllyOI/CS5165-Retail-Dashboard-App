@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Home · Retail Analytics{% endblock %}
+
+{% block content %}
+  <h1>Welcome, {{ current_user.username }}</h1>
+  <p class="sub">Signed in as {{ current_user.email }} · Complete Retail Journey Cloud Platform (Team 4)</p>
+
+  <div class="kpis">
+    <div class="card kpi">
+      <div class="label">Database status</div>
+      <div class="value">{{ "Online" if db_status.connected else "Offline" }}</div>
+      <div class="delta {{ 'up' if db_status.connected else 'down' }}">
+        {% if db_status.connected %}▲ Connected ({{ db_status.dialect }}){% else %}▼ Disconnected{% endif %}
+      </div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Households</div>
+      <div class="value">{{ "{:,}".format(db_status.counts.households) if db_status.counts.households is not none else "—" }}</div>
+      <div class="delta flat">households table</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Products</div>
+      <div class="value">{{ "{:,}".format(db_status.counts.products) if db_status.counts.products is not none else "—" }}</div>
+      <div class="delta flat">products table</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Transactions</div>
+      <div class="value">{{ "{:,}".format(db_status.counts.transactions) if db_status.counts.transactions is not none else "—" }}</div>
+      <div class="delta flat">last 7 days of Aug–Dec</div>
+    </div>
+  </div>
+
+  {% if not db_status.connected and db_status.error %}
+    <div class="flash error" style="margin-bottom:16px;">Could not reach database: {{ db_status.error }}</div>
+  {% endif %}
+
+  <div class="grid3">
+    <div class="card feature-card">
+      <div>
+        <span class="badge live">Step #6</span>
+        <h2>Customer Spending Dashboard</h2>
+        <p class="q">Are customers spending more over time, which categories are growing, and which groups are most valuable?</p>
+      </div>
+      <div class="actions-row">
+        <a class="btn" href="/dashboard">Open Dashboard</a>
+      </div>
+    </div>
+
+    <div class="card feature-card">
+      <div>
+        <span class="badge live">Steps #3 &amp; #4</span>
+        <h2>Household Data Search</h2>
+        <p class="q">Inspect any household (including HSHD_NUM = 10) across joined transactions, demographics, and products.</p>
+      </div>
+      <div class="actions-row">
+        <a class="btn" href="{{ url_for('search.search') }}">Search Households</a>
+        <a class="btn btn-secondary" href="{{ url_for('search.household_detail', hshd_num=10) }}">Household #10</a>
+      </div>
+    </div>
+
+    <div class="card feature-card">
+      <div>
+        <span class="badge live">Step #5</span>
+        <h2>Upload Retail CSV Data</h2>
+        <p class="q">Upload new Households, Products, or Transactions CSV files and search the updated data right away.</p>
+      </div>
+      <div class="actions-row">
+        <a class="btn" href="{{ url_for('upload.upload') }}">Upload CSVs</a>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">Cloud database hosted on Azure SQL · Last 7 days of August–December across 2018 and 2019.</p>
+{% endblock %}

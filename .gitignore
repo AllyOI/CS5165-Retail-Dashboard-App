@@ -23,6 +23,9 @@ env/
 __MACOSX/
 Thumbs.db
 
+# Local SQLite dev database
+*.db
+
 # Azure / deployment
 .azure/
 *.publishsettings
