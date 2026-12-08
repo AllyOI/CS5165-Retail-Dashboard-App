@@ -2,7 +2,7 @@
 
 An end-to-end cloud analytics solution built on the *Complete Retail Journey* sample: 400 households, with transactions from 2018-08-17 to 2020-08-15. The solution stores retail data in a cloud database, serves it through a web app, and turns it into dashboards and models that help the retailer make customers' lives easier.
 
-**Live app:** _add the deployed URL here_
+**Live app:** https://cs5165-final-team4-b5c6cje0a9hvdgbh.mexicocentral-01.azurewebsites.net/
 **Team:** 4; Allison Oh, Will Thomas, Elliot Warner
 
 ## Team roles
