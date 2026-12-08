@@ -29,6 +29,19 @@ wsgi.py          WSGI entry point for local run and cloud deployment
 Procfile         Gunicorn process definition for cloud hosting
 ```
 
+## Analytics
+
+The reproducible CLV proxy, basket analysis, and disengagement-risk workflow is
+documented in [analysis/README.md](analysis/README.md). Run it from the
+repository root with:
+
+```bash
+python -m analysis.retail_analytics
+```
+
+The command reads `data/clean/` and writes report-ready tables and a summary to
+`analysis/results/`.
+
 ## Data scope
 
 The assignment uses only **the last 7 days of August, September, October, November and December**. The data covers two years, so the filtered set has 10 windows (Aug–Dec 2018 and Aug–Dec 2019) and **84,609 transaction rows**. The raw data has no 2020 rows in these windows, and stores had no sales on Dec 25. See `docs/data_prep.md` for details.
